@@ -16,14 +16,12 @@ sys.path.insert(0, str(ROOT))
 from bot.util.emoji_loader import CURRENCY_EMOJI_CATEGORIES, item_emoji_keys
 
 
-# Verified against Discord's application-owned emoji documentation on 2026-10-19.
-# Server emoji quotas are separate and must not be inferred from this limit.
+# Application emoji limit only; server quotas are separate.
 APPLICATION_EMOJI_LIMIT = 2000
 EMOJI_LIMIT_SOURCE = 'https://docs.discord.com/developers/resources/emoji#application-owned-emoji'
 
 
 def emoji_capacity(emojis, missing, application_emoji_count=None):
-    """Plan application uploads without mistaking local references for inventory."""
     if application_emoji_count is not None and (
         type(application_emoji_count) is not int or application_emoji_count < 0
     ):
@@ -33,8 +31,7 @@ def emoji_capacity(emojis, missing, application_emoji_count=None):
         for value in emojis.values()
         if (match := re.fullmatch(r'<a?:[^:<>]+:([0-9]+)>', value))
     }
-    # One new upload per unmapped key is conservative: shared artwork can reuse
-    # a slot. Include keys lacking an icon URL so they are not silently omitted.
+    # Upper bound: items sharing artwork can reuse one upload.
     planned_uploads = len({item['key'] for item in missing})
     projected = (
         application_emoji_count + planned_uploads
@@ -70,7 +67,6 @@ def emoji_capacity(emojis, missing, application_emoji_count=None):
 
 
 def audit_items(items, emojis):
-    """Audit only exchange currencies; ignore uniques and catalogue separators."""
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise ValueError('Expected the /Items endpoint to return a list of objects')
     missing = {}

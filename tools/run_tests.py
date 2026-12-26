@@ -1,5 +1,3 @@
-"""Run offline tests and write terminal, HTML, and XML coverage reports."""
-
 from pathlib import Path
 import socket
 import sys
@@ -13,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> int:
-    # Resolve paths from the project, even when invoked from another directory.
     sys.path.insert(0, str(ROOT))
     cov = coverage.Coverage(config_file=str(ROOT / ".coveragerc"))
     cov.set_option("run:source", [str(ROOT / "bot")])

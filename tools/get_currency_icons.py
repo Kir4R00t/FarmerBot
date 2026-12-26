@@ -18,7 +18,6 @@ from bot.util.emoji_loader import CURRENCY_EMOJI_CATEGORIES
 
 
 def icon_filename(key):
-    """Use lowercase underscore-separated upload names, preserving mapping keys."""
     if not isinstance(key, str) or not re.fullmatch(r'[\w-]+', key):
         raise ValueError('Icon keys must be safe, nonempty filename identifiers')
     ascii_key = unicodedata.normalize('NFKD', key).encode('ascii', 'ignore').decode()
@@ -31,7 +30,6 @@ def icon_filename(key):
 
 
 def icon_entries(payload):
-    """Accept audit reports, /Items catalogues, and old category responses."""
     if isinstance(payload, dict) and 'missing' in payload:
         entries = payload['missing']
     else:
@@ -65,7 +63,6 @@ def icon_entries(payload):
 
 
 def download_icons(entries, folder):
-    """Preserve existing files; report each failure and continue with other icons."""
     folder.mkdir(parents=True, exist_ok=True)
     saved = skipped = failed = 0
     for entry in entries:

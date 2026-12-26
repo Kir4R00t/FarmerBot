@@ -1,5 +1,3 @@
-"""Load the shared item-to-Discord-emoji mapping."""
-
 import json
 from pathlib import Path
 import re
@@ -8,9 +6,7 @@ from typing import Mapping
 
 DEFAULT_ITEM_EMOJI = "📦"
 
-# PoE2Scout CurrencyCategories, checked 2026-10-19. The full /Items catalogue
-# also contains uniques and categories outside the exchange (e.g. waystones).
-# "idols" is the legacy command's spelling of the current "idol" category.
+# PoE2Scout exchange categories; "idols" is the legacy spelling of "idol".
 CURRENCY_EMOJI_CATEGORIES = frozenset({
     "currency", "fragments", "runes", "essences", "ultimatum", "expedition",
     "ritual", "vaultkeys", "breach", "abyss", "uncutgems", "lineagesupportgems",
@@ -19,7 +15,6 @@ CURRENCY_EMOJI_CATEGORIES = frozenset({
 
 
 def item_emoji_keys(api_id: str = "", name: str = "") -> tuple[str, str]:
-    """Use full API IDs first, then a normalized display-name fallback."""
     return api_id.strip(), re.sub(r"[^a-z0-9]+", "-", name.strip().casefold()).strip("-")
 
 

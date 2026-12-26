@@ -1,1 +1,0 @@
-"""FarmerBot offline behavior tests."""

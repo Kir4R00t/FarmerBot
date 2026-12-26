@@ -1,5 +1,3 @@
-"""Rank comparable market observations without depending on Discord."""
-
 from dataclasses import dataclass
 import math
 from typing import Any, Literal, Mapping, Sequence
@@ -34,8 +32,7 @@ def _identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
     def text(key: str) -> str:
         return str(record.get(key) or "").strip()
 
-    # Match unique names across older snapshots which lacked stable unique IDs,
-    # consistent with the existing market browser's historical comparisons.
+    # Older snapshots have no unique IDs, so uniques are matched by name.
     identifier = (
         text("name").casefold() if text("item_kind") == "unique"
         else text("api_id") or text("name").casefold()
@@ -62,12 +59,7 @@ def rank_market_movers(
     direction: Direction = "gainers",
     item_kind: ItemKind = "currency",
 ) -> tuple[MarketMover, ...]:
-    """Rank changes in a fixed reference; do not infer traded volume.
-
-    Snapshot order is newest first. Ambiguous duplicate identities are excluded
-    rather than arbitrarily selecting a price. Missing/new items, non-finite or
-    negative prices, and zero/nonpositive historical denominators are excluded.
-    """
+    # Snapshots are newest first; duplicate identities and invalid prices are skipped.
     if direction not in ("gainers", "losers") or item_kind not in ("currency", "unique"):
         raise ValueError("Unsupported market mover direction or item kind")
     if len(snapshots) < 2:

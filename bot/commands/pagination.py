@@ -57,8 +57,6 @@ def _humanise_identifier(value: str) -> str:
 def discover_category_groups(
     records: Iterable[dict[str, Any]],
 ) -> tuple[CategoryGroup, ...]:
-    """Discover category buttons from the newest snapshot itself."""
-
     identities = {
         (_text(record.get("item_kind")), _text(record.get("category")))
         for record in records
@@ -107,8 +105,7 @@ def _record_identity(record: dict[str, Any]) -> tuple[str, str, str, str]:
     category = _text(record.get("category"))
     reference = _text(record.get("reference_currency"))
 
-    # Unique IDs were absent in older snapshots. Their display names remain a
-    # stable bridge across the schema change, while currency ApiIds are stable.
+    # Older snapshots have no unique IDs, so uniques are matched by name.
     if item_kind == "unique":
         identifier = _text(record.get("name")).casefold()
     else:
@@ -139,8 +136,6 @@ def calculate_price_change(
     current_price: Any,
     previous_price: Any,
 ) -> float | None:
-    """Return conventional percentage change, or None when incomparable."""
-
     current = _number(current_price)
     previous = _number(previous_price)
     if current is None or previous is None or previous <= 0:
@@ -202,7 +197,6 @@ def _item_emoji(record: dict[str, Any]) -> str:
 
 
 def _table_item_name(record: dict[str, Any], max_length: int = 40) -> str:
-    """Keep names on one line and prevent them from breaking inline code."""
     name = _text(record.get("name")) or _text(record.get("api_id")).replace("-", " ")
     name = " ".join(name.replace("`", "'").split()) or "Unknown"
     return name if len(name) <= max_length else name[:max_length - 1] + "…"
@@ -236,8 +230,7 @@ def _display_price(
     reference_currency: str,
     divine_multiplier: float | None,
 ) -> tuple[float, str]:
-    # Preserve the useful behaviour of the old command: very expensive items
-    # are easier to read in divines than as a huge exalted/chaos number.
+    # Expensive items are easier to read in divines.
     if (
         divine_multiplier is not None
         and raw_price > divine_multiplier * 1.3
@@ -452,9 +445,7 @@ def create_category_embed(
             _number(previous.get("current_price")) if previous else None
         )
 
-        # The percentage must describe the same unit that is visible. If the
-        # current value is displayed in divines, convert the previous value to
-        # divines using the previous snapshot's exchange rate before comparing.
+        # Compare in the displayed unit, using each snapshot's own divine rate.
         if display_currency == "divine" and reference_currency != "divine":
             comparison_previous = (
                 previous_raw_price / previous_multiplier

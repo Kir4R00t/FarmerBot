@@ -1,8 +1,4 @@
-/* Paste into the Console on your application's Discord Developer Portal page.
- * Then switch to General Information and back to Emojis without reloading.
- * Reads the next full emoji-list response and downloads parsed JSON locally.
- * No credentials are read and no requests or Discord changes are initiated.
- */
+// Paste into the Developer Portal console; full steps are in DOCS.md.
 (() => {
   "use strict";
   const app = window.location.pathname.match(/^\/developers\/applications\/(\d+)(?:\/|$)/);

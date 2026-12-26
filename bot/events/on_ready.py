@@ -18,7 +18,6 @@ class OnReady():
                     self.client.user, guild.name, guild.id
                 )
 
-            # Commands sync
             try:
                 logger.info("Synced commands: \n")
                 synced = await self.client.tree.sync()

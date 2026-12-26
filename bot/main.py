@@ -11,11 +11,9 @@ class BotApp():
         load_dotenv('.env')
         self.BOT_TOKEN = os.getenv('DC')
         
-        # Load intents, create bot instance
         intents = discord.Intents.all()
         self.bot = commands.Bot(command_prefix='!', intents=intents)
 
-        # Initalize bot modules
         poe2scout.CurrencyExchange(self.bot)
         catAPI.CatApi(self.bot)
         on_message_actions.OnMessageActions(self.bot)

@@ -27,7 +27,6 @@ class CatApi():
                 data = response.json()
 
                 if data:
-                    # Posting a url is enough since Discord automatically embeds it
                     await interaction.response.send_message(data[0]['url'], ephemeral=True)
 
                 else:
