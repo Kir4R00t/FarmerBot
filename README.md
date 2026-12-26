@@ -7,7 +7,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ## Commands and features
 
 - `/poe2scout <currency_type> <reference_currency>` queries poe2scout directly for currency prices. The league is currently hardcoded in `bot/commands/poe2scout.py`.
-- `/market-menu` browses Cloudflare R2 snapshot prices, top gainers, and top losers in paginated tables. Switch between currency items/uniques and exalted/chaos/divine references. Movers compare the latest two eligible snapshots and show signed percentage changes and recorded quantity (`Qty`); this is not verified traded volume. Data freshness depends on the upstream snapshots.
+- `/market-menu` browses Cloudflare R2 snapshot prices, top gainers, and top losers in paginated tables. Switch between currency items/uniques and exalted/chaos/divine references. Movers compare the latest two eligible snapshots and show signed percentage changes and recorded quantity (`Qty`); this is not verified traded volume. Data freshness depends on the upstream snapshots. Pick an item from the dropdown under a table to open its price chart (24H, 3D, 7D, or 30D).
 - `/gibcat` returns a random cat image from The Cat API.
 - Price-check moderation deletes messages with attachments that lack the expected Path of Exile trade URL in the two configured price-check channels. Channel IDs are hardcoded in `bot/events/on_message_actions.py`; review them when using another server.
 - The user configured by `DEV_ID` can send `ping` to receive `pong`.
@@ -88,6 +88,12 @@ Audit/download scripts, tests, and usage instructions are versioned. Generated
 reports, counts, downloaded icons, and session findings stay local in
 `emoji_audit/`; do not commit them. See [DOCS.md](DOCS.md#emoji-maintenance)
 for download and capacity options. The bot never reads the audit reports.
+
+## Backfilling price history
+
+If the collector started late or missed hours, rebuild them from PoE2Scout with
+`python tools/backfill_snapshots.py build`, then review and run `upload`. See
+[DOCS.md](DOCS.md#backfilling-price-history).
 
 ## Docker
 

@@ -140,8 +140,7 @@ class MarketDataTests(unittest.TestCase):
         lines = embed.description.splitlines()
         self.assertEqual(lines[0].split("`")[1], "Chaos Orb         39.84")
         self.assertEqual(lines[1].split("`")[1], "Orb of Annulment      5")
-        # A single monospace span contains both columns; custom emojis render
-        # outside it, as they do in the original command.
+        # Discord does not render custom emojis inside code spans.
         self.assertTrue(lines[0].startswith(market.EMOJIS["chaos"] + " `"))
         self.assertIn("` " + market.EMOJIS["exalted"], lines[0])
         self.assertNotIn("**", embed.description)

@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from io import BytesIO
 import logging
 import math
 import re
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import discord
 from discord.ext import commands
@@ -19,6 +20,8 @@ from bot.services.r2_snapshot_reader import (
 )
 from bot.util.emoji_loader import CURRENCY_EMOJI_CATEGORIES, load_item_emojis, resolve_item_emoji
 from bot.services.market_movers import Direction, ItemKind, rank_market_movers
+from bot.services.price_chart import render_price_chart
+from bot.services.price_history import TIMEFRAMES, PriceHistory, PricePoint
 
 
 logger = logging.getLogger(__name__)
@@ -26,6 +29,8 @@ logger = logging.getLogger(__name__)
 CATEGORY_PAGE_SIZE = 15
 ITEM_PAGE_SIZE = 15
 REFERENCE_CURRENCIES = ("exalted", "chaos", "divine")
+DEFAULT_TIMEFRAME = "24H"
+CHART_FILENAME = "price-chart.png"
 EMOJIS: dict[str, str] = load_item_emojis()
 
 CATEGORY_LABELS = {
@@ -57,8 +62,6 @@ def _humanise_identifier(value: str) -> str:
 def discover_category_groups(
     records: Iterable[dict[str, Any]],
 ) -> tuple[CategoryGroup, ...]:
-    """Discover category buttons from the newest snapshot itself."""
-
     identities = {
         (_text(record.get("item_kind")), _text(record.get("category")))
         for record in records
@@ -107,8 +110,7 @@ def _record_identity(record: dict[str, Any]) -> tuple[str, str, str, str]:
     category = _text(record.get("category"))
     reference = _text(record.get("reference_currency"))
 
-    # Unique IDs were absent in older snapshots. Their display names remain a
-    # stable bridge across the schema change, while currency ApiIds are stable.
+    # Older snapshots have no unique IDs, so uniques are matched by name.
     if item_kind == "unique":
         identifier = _text(record.get("name")).casefold()
     else:
@@ -139,8 +141,6 @@ def calculate_price_change(
     current_price: Any,
     previous_price: Any,
 ) -> float | None:
-    """Return conventional percentage change, or None when incomparable."""
-
     current = _number(current_price)
     previous = _number(previous_price)
     if current is None or previous is None or previous <= 0:
@@ -202,7 +202,6 @@ def _item_emoji(record: dict[str, Any]) -> str:
 
 
 def _table_item_name(record: dict[str, Any], max_length: int = 40) -> str:
-    """Keep names on one line and prevent them from breaking inline code."""
     name = _text(record.get("name")) or _text(record.get("api_id")).replace("-", " ")
     name = " ".join(name.replace("`", "'").split()) or "Unknown"
     return name if len(name) <= max_length else name[:max_length - 1] + "…"
@@ -236,8 +235,7 @@ def _display_price(
     reference_currency: str,
     divine_multiplier: float | None,
 ) -> tuple[float, str]:
-    # Preserve the useful behaviour of the old command: very expensive items
-    # are easier to read in divines than as a huge exalted/chaos number.
+    # Expensive items are easier to read in divines.
     if (
         divine_multiplier is not None
         and raw_price > divine_multiplier * 1.3
@@ -452,9 +450,7 @@ def create_category_embed(
             _number(previous.get("current_price")) if previous else None
         )
 
-        # The percentage must describe the same unit that is visible. If the
-        # current value is displayed in divines, convert the previous value to
-        # divines using the previous snapshot's exchange rate before comparing.
+        # Compare in the displayed unit, using each snapshot's own divine rate.
         if display_currency == "divine" and reference_currency != "divine":
             comparison_previous = (
                 previous_raw_price / previous_multiplier
@@ -562,6 +558,158 @@ class OwnedView(discord.ui.View):
             ephemeral=True,
         )
         return False
+
+
+def create_chart_embed(
+    record: Mapping[str, Any],
+    reference_currency: str,
+    timeframe: str,
+    points: Sequence[PricePoint],
+) -> discord.Embed:
+    item_emoji = _item_emoji(record)
+    prefix = f"{item_emoji} " if item_emoji else ""
+    embed = discord.Embed(
+        title=f"{prefix}{_table_item_name(record)} • {timeframe}",
+        color=discord.Color.gold(),
+    )
+    if len(points) < 2:
+        embed.description = "Not enough price history for this timeframe yet."
+        return embed
+
+    marker = _currency_marker(reference_currency)
+    prices = [point.price for point in points]
+    change = calculate_price_change(prices[-1], prices[0])
+    embed.add_field(name="Price", value=f"{_format_price(prices[-1])} {marker}")
+    embed.add_field(name="Change", value="—" if change is None else _mover_change_text(change))
+    embed.add_field(
+        name="Low / High",
+        value=f"{_format_price(min(prices))} / {_format_price(max(prices))} {marker}",
+    )
+    embed.set_image(url=f"attachment://{CHART_FILENAME}")
+    embed.set_footer(text=(
+        f"{len(points)} snapshots • {_format_timestamp(points[0].time)} – "
+        f"{_format_timestamp(points[-1].time)} • Data from poe2scout.com"
+    ))
+    return embed
+
+
+class ItemChartSelect(discord.ui.Select):
+    def __init__(
+        self, records: Sequence[Mapping[str, Any]], *, row: int,
+    ) -> None:
+        super().__init__(
+            placeholder="Show a price chart for…",
+            options=[
+                discord.SelectOption(label=_table_item_name(record), value=str(index))
+                for index, record in enumerate(records)
+            ],
+            row=row,
+            custom_id="market:chart:item",
+        )
+        self.records = tuple(records)
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        origin = self.view
+        if not isinstance(origin, (MarketPageView, MarketMoversView)) or origin.history is None:
+            return
+        view = PriceChartView(
+            origin.owner_id, origin.history, self.records[int(self.values[0])],
+            origin.reference_currency, origin.snapshots[0].captured_at, origin.rebuild,
+        )
+        origin.stop()
+        await view.show(interaction)
+
+
+class TimeframeButton(discord.ui.Button):
+    def __init__(self, timeframe: str, *, selected: bool) -> None:
+        super().__init__(
+            label=timeframe,
+            style=discord.ButtonStyle.primary if selected else discord.ButtonStyle.secondary,
+            disabled=selected,
+            row=0,
+            custom_id=f"market:chart:{timeframe}",
+        )
+        self.timeframe = timeframe
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if isinstance(self.view, PriceChartView):
+            await self.view.change_timeframe(interaction, self.timeframe)
+
+
+class ChartBackButton(discord.ui.Button):
+    def __init__(self) -> None:
+        super().__init__(label="Back to prices", row=1, custom_id="market:chart:back")
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if isinstance(self.view, PriceChartView):
+            await self.view.go_back(interaction)
+
+
+class PriceChartView(OwnedView):
+    def __init__(
+        self,
+        owner_id: int,
+        history: PriceHistory,
+        record: Mapping[str, Any],
+        reference_currency: str,
+        until: datetime,
+        rebuild_origin: Callable[[], MarketPageView | MarketMoversView],
+        *,
+        timeframe: str = DEFAULT_TIMEFRAME,
+    ) -> None:
+        super().__init__(owner_id)
+        self.history = history
+        self.record = record
+        self.reference_currency = reference_currency
+        self.until = until
+        self.rebuild_origin = rebuild_origin
+        self.timeframe = timeframe
+        for choice in TIMEFRAMES:
+            self.add_item(TimeframeButton(choice, selected=choice == timeframe))
+        self.add_item(ChartBackButton())
+
+    def _build_chart(self) -> tuple[tuple[PricePoint, ...], bytes | None]:
+        points = self.history.load(self.record, self.timeframe, self.until)
+        image = render_price_chart(points, self.reference_currency) if len(points) > 1 else None
+        return points, image
+
+    async def show(self, interaction: discord.Interaction) -> None:
+        # Uncached history can take longer than Discord's 3-second reply limit.
+        await interaction.response.edit_message(
+            embed=discord.Embed(
+                title=f"Loading {_table_item_name(self.record)} • {self.timeframe}…",
+                color=discord.Color.gold(),
+            ),
+            attachments=[],
+            view=None,
+        )
+        files = []
+        try:
+            points, image = await asyncio.to_thread(self._build_chart)
+            embed = create_chart_embed(self.record, self.reference_currency, self.timeframe, points)
+            if image is not None:
+                files.append(discord.File(BytesIO(image), filename=CHART_FILENAME))
+        except Exception:
+            logger.exception("Could not create a price chart")
+            embed = discord.Embed(
+                title="Price chart unavailable",
+                description="The price history could not be loaded. Try another timeframe or go back.",
+                color=discord.Color.red(),
+            )
+        await interaction.edit_original_response(embed=embed, attachments=files, view=self)
+
+    async def change_timeframe(self, interaction: discord.Interaction, timeframe: str) -> None:
+        view = PriceChartView(
+            self.owner_id, self.history, self.record, self.reference_currency,
+            self.until, self.rebuild_origin, timeframe=timeframe,
+        )
+        self.stop()
+        await view.show(interaction)
+
+    async def go_back(self, interaction: discord.Interaction) -> None:
+        view = self.rebuild_origin()
+        self.stop()
+        await interaction.response.edit_message(embed=view.create_embed(), attachments=[], view=view)
 
 
 class CategoryButton(discord.ui.Button):
@@ -753,9 +901,10 @@ class MarketMoversView(OwnedView):
     def __init__(
         self, owner_id: int, snapshots: Sequence[ExchangeSnapshot], reference_currency: str,
         *, direction: Direction = "gainers", item_kind: ItemKind = "currency",
-        item_page: int = 0, category_page: int = 0,
+        item_page: int = 0, category_page: int = 0, history: PriceHistory | None = None,
     ) -> None:
         super().__init__(owner_id)
+        self.history = history
         self.snapshots = tuple(snapshots)
         self.reference_currency = reference_currency
         self.direction = direction
@@ -782,6 +931,17 @@ class MarketMoversView(OwnedView):
                 reference.title(), "reference_currency", reference, row=2,
                 selected=reference == reference_currency, disabled=reference not in available,
             ))
+        start = self.item_page * ITEM_PAGE_SIZE
+        page = [mover.record for mover in movers[start:start + ITEM_PAGE_SIZE]]
+        if history is not None and page:
+            self.add_item(ItemChartSelect(page, row=3))
+
+    def rebuild(self) -> MarketMoversView:
+        return MarketMoversView(
+            self.owner_id, self.snapshots, self.reference_currency, direction=self.direction,
+            item_kind=self.item_kind, item_page=self.item_page,
+            category_page=self.category_page, history=self.history,
+        )
 
     def create_embed(self) -> discord.Embed:
         embed, self.item_page, _ = create_movers_embed(
@@ -795,13 +955,15 @@ class MarketMoversView(OwnedView):
         if setting == "back":
             view = CategoryMenuView(
                 self.owner_id, self.snapshots, self.reference_currency, category_page=self.category_page,
+                history=self.history,
             )
         else:
             settings = dict(direction=self.direction, item_kind=self.item_kind,
                             reference_currency=self.reference_currency, item_page=0)
             settings[setting] = value
             view = MarketMoversView(
-                self.owner_id, self.snapshots, category_page=self.category_page, **settings,
+                self.owner_id, self.snapshots, category_page=self.category_page,
+                history=self.history, **settings,
             )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -815,8 +977,10 @@ class CategoryMenuView(OwnedView):
         reference_currency: str,
         *,
         category_page: int = 0,
+        history: PriceHistory | None = None,
     ) -> None:
         super().__init__(owner_id)
+        self.history = history
         self.snapshots = tuple(snapshots)
         self.reference_currency = reference_currency
         self.groups = discover_category_groups(self.snapshots[0].records)
@@ -880,6 +1044,7 @@ class CategoryMenuView(OwnedView):
             self.snapshots,
             self.reference_currency,
             category_page=self.category_page + direction,
+            history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -894,6 +1059,7 @@ class CategoryMenuView(OwnedView):
             self.snapshots,
             reference_currency,
             category_page=self.category_page,
+            history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -909,6 +1075,7 @@ class CategoryMenuView(OwnedView):
             group,
             self.reference_currency,
             category_page=self.category_page,
+            history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -918,7 +1085,7 @@ class CategoryMenuView(OwnedView):
     ) -> None:
         view = MarketMoversView(
             self.owner_id, self.snapshots, self.reference_currency,
-            direction=direction, category_page=self.category_page,
+            direction=direction, category_page=self.category_page, history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -966,21 +1133,21 @@ class MarketPageView(OwnedView):
         *,
         category_page: int,
         item_page: int = 0,
+        history: PriceHistory | None = None,
     ) -> None:
         super().__init__(owner_id)
+        self.history = history
         self.snapshots = tuple(snapshots)
         self.group = group
         self.reference_currency = reference_currency
         self.category_page = category_page
 
-        record_count = len(
-            _records_for_category(
-                self.snapshots[0],
-                self.group,
-                self.reference_currency,
-            )
+        records = _records_for_category(
+            self.snapshots[0],
+            self.group,
+            self.reference_currency,
         )
-        self.total_pages = max(1, math.ceil(record_count / ITEM_PAGE_SIZE))
+        self.total_pages = max(1, math.ceil(len(records) / ITEM_PAGE_SIZE))
         self.item_page = min(max(item_page, 0), self.total_pages - 1)
 
         self.add_item(BackToCategoriesButton())
@@ -1007,6 +1174,16 @@ class MarketPageView(OwnedView):
                 disabled=True,
             )
         )
+        start = self.item_page * ITEM_PAGE_SIZE
+        page = records[start : start + ITEM_PAGE_SIZE]
+        if history is not None and page:
+            self.add_item(ItemChartSelect(page, row=1))
+
+    def rebuild(self) -> MarketPageView:
+        return MarketPageView(
+            self.owner_id, self.snapshots, self.group, self.reference_currency,
+            category_page=self.category_page, item_page=self.item_page, history=self.history,
+        )
 
     def create_embed(self) -> discord.Embed:
         embed, normalised_page, _ = create_category_embed(
@@ -1030,6 +1207,7 @@ class MarketPageView(OwnedView):
             self.reference_currency,
             category_page=self.category_page,
             item_page=self.item_page + direction,
+            history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -1043,6 +1221,7 @@ class MarketPageView(OwnedView):
             self.snapshots,
             self.reference_currency,
             category_page=self.category_page,
+            history=self.history,
         )
         self.stop()
         await interaction.response.edit_message(embed=view.create_embed(), view=view)
@@ -1056,6 +1235,7 @@ class Pagination:
     ) -> None:
         self.client = client
         self.snapshot_reader = snapshot_reader
+        self.price_history: PriceHistory | None = None
         self.register_command()
 
     def register_command(self) -> None:
@@ -1074,6 +1254,8 @@ class Pagination:
                     self.snapshot_reader = R2SnapshotReader.from_env(
                         cache_ttl_seconds=60
                     )
+                if self.price_history is None:
+                    self.price_history = PriceHistory(self.snapshot_reader)
                 snapshots = await asyncio.to_thread(
                     self.snapshot_reader.load_latest_snapshots,
                     2,
@@ -1126,6 +1308,7 @@ class Pagination:
                 interaction.user.id,
                 snapshots,
                 reference_currency,
+                history=self.price_history,
             )
             await interaction.followup.send(embed=view.create_embed(), view=view)
 

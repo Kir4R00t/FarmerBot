@@ -32,7 +32,6 @@ class CurrencyExchange():
         return ":zero: 0%"
 
     def calculate_div_multiplier(self, ref_choice: str) -> float:
-        # Get divine price from leagues api.
         leagues_url = 'https://poe2scout.com/api/poe2/Leagues'
         league_data_response = requests.get(leagues_url, timeout=10)
 
@@ -69,20 +68,17 @@ class CurrencyExchange():
         if current_div_multiplier is None:
             raise ValueError("Poe2scout API returned no divine exchange rate")
         
-        # First pass: collect all items and find max name length
         items_data = []
         max_name_length = 0
         
         for itemdata in item_list['Items']:
-            # Extract item data, calculate price change
             item_name = itemdata['ApiId']
             
-            if item_name == ref_choice.value: continue # skip ref currency
+            if item_name == ref_choice.value: continue
             
             price = itemdata['CurrentPrice']
             
             try:
-                # Get price change
                 new_price = itemdata['PriceLogs'][0]['Price']
                 old_price = itemdata['PriceLogs'][1]['Price']
                 price_change_text = self.calculate_price_change(new_price, old_price)
@@ -92,12 +88,12 @@ class CurrencyExchange():
                 price_change_text = "---"
                 price_change_emoji = ""
             
-            # Exclude all lesser and greater essences since their price is alwyas very small/irrelevant
+            # Lesser and greater essences are too cheap to be worth listing.
             if category.value == 'essences':
                 if 'lesser' in item_name or 'greater' in item_name:
                     continue
             
-            # If the price is over 1.3 the given multiplier. Price it in div. Else price it to ref_choice
+            # Expensive items are easier to read in divines.
             if price > (current_div_multiplier * 1.3):
                 div_price = price / current_div_multiplier
                 price_str = f"{round(div_price, 2)}"
@@ -119,7 +115,6 @@ class CurrencyExchange():
                 'change_text': price_change_text
             })
         
-        # Second pass: format with consistent alignment
         max_price_length = max((len(item['price']) for item in items_data), default=0)
         
         all_items = []
@@ -131,8 +126,7 @@ class CurrencyExchange():
         
         description_text = "\n".join(all_items) or "No prices available for this category."
         if len(description_text) > 4096:
-            # Keeping unmapped items can make large categories exceed Discord's
-            # description limit. Preserve whole rows and point to the paged menu.
+            # Cut at whole rows to stay within Discord's description limit.
             visible = []
             for line in all_items:
                 note = f"\n\nShowing {len(visible) + 1} of {len(all_items)} items. Use /market-menu to browse all items."
@@ -186,10 +180,8 @@ class CurrencyExchange():
             ]
         )
         async def poe2scout(interaction: discord.Interaction, category: app_commands.Choice[str], ref_choice: app_commands.Choice[str]):
-            # Defer to make sure that bot has enough time to parse data
             await interaction.response.defer()
             
-            # Get desired category and reference currency
             if category is None or category.value is None or ref_choice is None:
                 await interaction.followup.send("Unknown category or reference currency.", ephemeral=True)
                 return

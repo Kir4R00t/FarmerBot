@@ -191,6 +191,14 @@ change_percent = ((price_new - price_old) / price_old) * 100
 
 The implemented ranking excludes missing or invalid prices, nonpositive previous prices, unmatched identities, and ambiguous duplicates. It ranks positive changes as gainers and negative changes as losers, and separates currency items from uniques. The Discord views show comparison times and recorded quantity as **Qty**; no minimum-quantity filter is imposed, and this field is not verified trading volume. See [current command behavior](DOCS.md#top-gainers-and-top-losers).
 
+### Price charts
+
+`bot/services/price_history.py` samples up to 30 days of curated snapshots from R2 for the charts in `/market-menu`. See [price chart behavior](DOCS.md#price-charts).
+
+### Backfill
+
+`tools/backfill_snapshots.py` creates curated snapshots for hours the collector missed. It writes no raw or normalized objects. See [backfill usage](DOCS.md#backfilling-price-history).
+
 ### Arbitrage
 
 Arbitrage is not implemented. A future design could evaluate complete exchange cycles across exalted, chaos, divine, and an intermediate item:

@@ -108,6 +108,109 @@ Run `farmerEmojiExport.download()` to retry saving it. Alternatively, run
 and paste the clipboard into a local JSON file under `emoji_audit/`.
 The helper can request a download but cannot confirm that the browser saved it.
 
+## Backfilling price history
+
+`tools/backfill_snapshots.py` rebuilds hourly snapshots that R2 is missing, for
+example when the collector is set up days after a league starts or was offline.
+It uses PoE2Scout's per-item price history and writes the same
+`exchange-snapshot.json` format as the collector, so the bot needs no changes.
+
+### Before you start
+
+1. Install the project requirements in a virtual environment (see the
+   [README](README.md#local-setup)).
+2. For a new league, point the collector at it and set `R2_SNAPSHOT_PREFIX` in
+   `.env` to its folder, such as `curated/poe2scout/v1/league=new-league-name/`.
+   Recreate the bot container afterwards so it reads the new value.
+3. Let the collector store at least one snapshot if you can. The tool then has
+   real prices to check its results against.
+
+### 1. Build locally
+
+```bash
+python tools/backfill_snapshots.py build
+```
+
+This picks the current softcore league, looks back 30 days, and rebuilds only the
+hours R2 does not have. Files go to the Git-ignored `backfill/<league>/` folder;
+nothing is uploaded. Expect about 10 minutes for 1,150 items and roughly 1.4 MB
+per snapshot. If downloads fail, run the same command again to resume.
+
+Read the check results before continuing:
+
+- **Currency prices** should match almost completely. Below 95%, the tool stops
+  without writing any snapshots.
+- **Unique prices** match less often (73% in the first run) and do not stop the
+  build. PoE2Scout applies some of their updates an hour late.
+- **No live snapshots overlap** means nothing could be checked. Compare a few
+  prices with poe2scout.com yourself.
+
+### 2. Add a write key
+
+The bot's R2 key should stay read-only. Create a Cloudflare R2 token with
+**Object Read & Write** for the snapshot bucket only, with a short expiry, and add
+it to `.env`:
+
+```dotenv
+R2_UPLOAD_ACCESS_KEY_ID=your_temporary_key_id
+R2_UPLOAD_SECRET_ACCESS_KEY=your_temporary_secret
+```
+
+Do not recreate the bot container while these lines are present: Compose passes
+all of `.env` to it.
+
+### 3. Upload
+
+```bash
+python tools/backfill_snapshots.py upload --dry-run
+python tools/backfill_snapshots.py upload
+```
+
+The dry run shows the file count, size, and destination. The upload skips hours
+already in R2 and never overwrites a file, so it is safe to run again if it stops.
+
+### 4. Check and clean up
+
+- Open a new `/market-menu` and view a 7D chart. The bot sees new files within
+  about a minute, without a restart. The chart footer shows the dates covered.
+- Remove the two `R2_UPLOAD_` lines from `.env` and revoke a temporary token.
+  Do not revoke a key the collector uses.
+- Delete the `backfill/` folder when you no longer need it.
+
+### Options
+
+| Option | Command | Purpose |
+| --- | --- | --- |
+| `--league "Name"` | both | Use another league, such as a hardcore or ended one |
+| `--prefix path/` | both | Use another R2 folder; default is `curated/poe2scout/v1/league=<league>/` |
+| `--output folder` | both | Use another local folder instead of `backfill/` |
+| `--days N` | `build` | Look back further or less than 30 days |
+| `--end 2026-12-25T20:00` | `build` | Stop before this UTC hour; needed for ended leagues. Such runs start over instead of resuming |
+| `--rate N` | `build` | Requests per second (default 2) |
+| `--dry-run` | `upload` | Show what would be uploaded |
+
+Use the same `--league`, `--prefix`, and `--output` values for both commands.
+
+### Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| `Access Denied` during upload | The key cannot write. Add the `R2_UPLOAD_` settings above, then run `upload` again |
+| `Warning: the bot reads ...` | `R2_SNAPSHOT_PREFIX` points to another league or folder, so the bot would not see these files |
+| `Choose one league with --league` | The league was not recognized, or several are current. Pick a name from the printed list |
+| `... histories failed` | PoE2Scout was unavailable or limiting requests. Run `build` again, with a lower `--rate` if it repeats |
+| `Rebuilt prices do not match` | PoE2Scout may have changed its data. Do not upload; investigate first |
+
+### What the data means
+
+- As in live snapshots, an item without a new trade keeps its last known price.
+  `price_observed_at` holds the real observation time.
+- PoE2Scout records uniques only a few times a day. Between those times, their
+  chaos and divine prices move only because exchange rates change.
+- Prices from the first days of a league come from few trades and can spike.
+- Rebuilt records have `"backfilled": true`. Only curated snapshots are created,
+  not the collector's raw and normalized files.
+
 ## Item emojis
 `bot/util/item_emojis.json` maps item API IDs (and indicators such as `green-up`)
 to Discord emoji strings. Edit this JSON object to add or replace an emoji:
@@ -174,6 +277,25 @@ characters in rankings, and column widths stay consistent between pages.
 - Comparison timestamps, collection interval, snapshot age, and observation
   staleness are shown. No fixed one-hour interval is assumed. Two chronologically
   ordered snapshots are needed; the menu disables entry buttons with only one.
+
+### Price charts
+Category and ranking pages have a dropdown listing the items on the current page.
+Choosing one replaces the table with a price chart; **Back to prices** returns to
+the same page. Discord cannot make lines of embed text clickable, so the dropdown
+stands in for per-row buttons.
+
+- 24H, 3D, and 7D show one point per hourly snapshot. 30D is hourly until about a
+  week of history exists, then every 2 and finally every 4 hours.
+- 24H labels every hour; longer charts label every 6 hours, day, or 3 days.
+  Times are UTC. Discord images are static, so charts have no hover values.
+- Prices always use the selected reference currency, without divine conversion.
+- Windows end at the menu's snapshot. The footer shows the dates covered,
+  which can be shorter than the timeframe when snapshots are missing.
+- Uncached timeframes download several R2 snapshots, so the first chart is
+  slower. Prices are then kept in memory for all items until the bot restarts.
+
+History loading lives in `bot/services/price_history.py` and drawing in
+`bot/services/price_chart.py`.
 
 Ranking calculations live in `bot/services/market_movers.py`, independent of
 Discord. This feature does not implement arbitrage or change collection in R2.

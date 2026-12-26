@@ -22,16 +22,13 @@ class OnMessageActions():
             poe1_price_check_channel_id = 1382141426103750736
             poe1_trade_site_url = 'www.pathofexile.com/trade/'
 
-            # Ignore all bot messages
             if message.author.bot:
                 return
 
-            # Simple check if bot is alive
             if message.author.id == self.dev_id:
                 if msg_content == 'ping':
                     await message.channel.send('pong')
 
-            # POE2 Pricecheck channel message check
             if message.channel.id == poe2_price_check_channel_id:
                 if message.attachments and poe2_trade_site_url not in msg_content:
                     embed=discord.Embed (
@@ -44,7 +41,6 @@ class OnMessageActions():
                     await message.channel.send(embed=embed)
                     await message.delete()
 
-            # POE1 Pricecheck channel message check
             if message.channel.id == poe1_price_check_channel_id:
                 if message.attachments and poe1_trade_site_url not in msg_content:
                     embed=discord.Embed (

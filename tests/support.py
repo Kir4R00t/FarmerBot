@@ -1,5 +1,3 @@
-"""Small fixtures shared by tests; no real service credentials or connections."""
-
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -38,5 +36,4 @@ def bot():
 
 
 async def run_in_test_thread(function, /, *args, **kwargs):
-    """Execute the mocked blocking dependency inline in command unit tests."""
     return function(*args, **kwargs)

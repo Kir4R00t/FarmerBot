@@ -1,5 +1,3 @@
-"""Rank comparable market observations without depending on Discord."""
-
 from dataclasses import dataclass
 import math
 from typing import Any, Literal, Mapping, Sequence
@@ -20,7 +18,7 @@ class MarketMover:
     quantity: int | None
 
 
-def _number(value: Any) -> float | None:
+def parse_number(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
         return None
     try:
@@ -30,12 +28,11 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
+def record_identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
     def text(key: str) -> str:
         return str(record.get(key) or "").strip()
 
-    # Match unique names across older snapshots which lacked stable unique IDs,
-    # consistent with the existing market browser's historical comparisons.
+    # Older snapshots have no unique IDs, so uniques are matched by name.
     identifier = (
         text("name").casefold() if text("item_kind") == "unique"
         else text("api_id") or text("name").casefold()
@@ -49,7 +46,7 @@ def _identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
 def _quantity(value: Any) -> int | None:
     if isinstance(value, int) and not isinstance(value, bool):
         return value if value >= 0 else None
-    number = _number(value)
+    number = parse_number(value)
     if number is None or number < 0 or not number.is_integer():
         return None
     return int(number)
@@ -62,12 +59,7 @@ def rank_market_movers(
     direction: Direction = "gainers",
     item_kind: ItemKind = "currency",
 ) -> tuple[MarketMover, ...]:
-    """Rank changes in a fixed reference; do not infer traded volume.
-
-    Snapshot order is newest first. Ambiguous duplicate identities are excluded
-    rather than arbitrarily selecting a price. Missing/new items, non-finite or
-    negative prices, and zero/nonpositive historical denominators are excluded.
-    """
+    # Snapshots are newest first; duplicate identities and invalid prices are skipped.
     if direction not in ("gainers", "losers") or item_kind not in ("currency", "unique"):
         raise ValueError("Unsupported market mover direction or item kind")
     if len(snapshots) < 2:
@@ -85,7 +77,7 @@ def rank_market_movers(
                 continue
             if item_kind == "currency" and record.get("api_id") == reference_currency:
                 continue
-            key = _identity(record)
+            key = record_identity(record)
             if key is None:
                 continue
             if key in records:
@@ -99,8 +91,8 @@ def rank_market_movers(
         old = old_records.get(key)
         if old is None:
             continue
-        current_price = _number(record.get("current_price"))
-        previous_price = _number(old.get("current_price"))
+        current_price = parse_number(record.get("current_price"))
+        previous_price = parse_number(old.get("current_price"))
         if (current_price is None or current_price < 0
                 or previous_price is None or previous_price <= 0):
             continue

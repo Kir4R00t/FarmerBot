@@ -1,9 +1,3 @@
-"""Read consolidated exchange snapshots from Cloudflare R2.
-
-The reader intentionally exposes a synchronous API because boto3 is synchronous.
-Discord callers should run its network methods with ``asyncio.to_thread``.
-"""
-
 from __future__ import annotations
 
 from collections import OrderedDict
@@ -24,28 +18,26 @@ PARTITION_PATTERN = re.compile(
 
 
 class SnapshotReaderError(RuntimeError):
-    """Base exception for snapshot-reader failures."""
+    pass
 
 
 class SnapshotConfigurationError(SnapshotReaderError):
-    """The R2 client cannot be configured from the supplied settings."""
+    pass
 
 
 class SnapshotNotFoundError(SnapshotReaderError):
-    """No matching consolidated snapshot exists."""
+    pass
 
 
 class InvalidSnapshotError(SnapshotReaderError):
-    """An object exists but is not a valid exchange snapshot."""
+    pass
 
 
 class SnapshotStorageError(SnapshotReaderError):
-    """R2 rejected or failed a storage operation."""
+    pass
 
 
 class S3Client(Protocol):
-    """The small portion of the boto3 S3 client used by this class."""
-
     def list_objects_v2(self, **kwargs: Any) -> Mapping[str, Any]: ...
 
     def get_object(self, **kwargs: Any) -> Mapping[str, Any]: ...
@@ -53,8 +45,6 @@ class S3Client(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class SnapshotReference:
-    """Metadata available without downloading a snapshot object."""
-
     key: str
     partition_time: datetime | None
     last_modified: datetime | None
@@ -63,8 +53,6 @@ class SnapshotReference:
 
 @dataclass(frozen=True, slots=True)
 class ExchangeSnapshot:
-    """A parsed, validated consolidated exchange snapshot."""
-
     key: str
     snapshot_id: str
     captured_at: datetime
@@ -76,8 +64,6 @@ class ExchangeSnapshot:
 
 
 class R2SnapshotReader:
-    """Generic, cache-aware reader for consolidated JSON snapshots in R2."""
-
     def __init__(
         self,
         *,
@@ -116,13 +102,6 @@ class R2SnapshotReader:
         cache_ttl_seconds: float = 300,
         max_cached_snapshots: int = 8,
     ) -> "R2SnapshotReader":
-        """Build a reader from the R2 variables already loaded into the process.
-
-        ``bot.main`` loads ``.env`` before constructing command modules, so this
-        method does not silently read a file. Tests and scripts can pass an
-        explicit mapping through ``environ``.
-        """
-
         values = os.environ if environ is None else environ
         endpoint = (values.get("R2_ENDPOINT") or "").strip()
         access_key = (values.get("R2_ACCESS_KEY_ID") or "").strip()
@@ -185,8 +164,6 @@ class R2SnapshotReader:
         )
 
     def clear_cache(self) -> None:
-        """Forget cached listings and downloaded snapshot contents."""
-
         with self._lock:
             self._references_cache = None
             self._references_cached_at = 0.0
@@ -197,8 +174,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> tuple[SnapshotReference, ...]:
-        """List every consolidated snapshot below the configured prefix."""
-
         now = time.monotonic()
         with self._lock:
             cache_is_fresh = (
@@ -263,8 +238,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> tuple[str, ...]:
-        """Return consolidated snapshot object keys."""
-
         return tuple(
             reference.key
             for reference in self.list_snapshot_references(
@@ -278,8 +251,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> ExchangeSnapshot:
-        """Download and validate one snapshot by its exact R2 object key."""
-
         key = key.strip()
         if not key:
             raise ValueError("snapshot key cannot be empty")
@@ -290,6 +261,15 @@ class R2SnapshotReader:
                 self._snapshot_cache.move_to_end(key)
                 return cached
 
+        snapshot = self.download_snapshot(key)
+        with self._lock:
+            self._snapshot_cache[key] = snapshot
+            self._snapshot_cache.move_to_end(key)
+            while len(self._snapshot_cache) > self.max_cached_snapshots:
+                self._snapshot_cache.popitem(last=False)
+        return snapshot
+
+    def download_snapshot(self, key: str) -> ExchangeSnapshot:
         try:
             response = self._client.get_object(Bucket=self.bucket, Key=key)
             body = response.get("Body")
@@ -310,13 +290,7 @@ class R2SnapshotReader:
                 f"Could not download R2 snapshot {key!r}."
             ) from exc
 
-        snapshot = self._parse_snapshot(key, payload)
-        with self._lock:
-            self._snapshot_cache[key] = snapshot
-            self._snapshot_cache.move_to_end(key)
-            while len(self._snapshot_cache) > self.max_cached_snapshots:
-                self._snapshot_cache.popitem(last=False)
-        return snapshot
+        return self._parse_snapshot(key, payload)
 
     def load_snapshots(
         self,
@@ -324,8 +298,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> tuple[ExchangeSnapshot, ...]:
-        """Load several exact keys in the order supplied by the caller."""
-
         return tuple(
             self.load_snapshot(key, force_refresh=force_refresh)
             for key in keys
@@ -336,8 +308,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> ExchangeSnapshot:
-        """Load the single newest snapshot."""
-
         return self.load_latest_snapshots(
             1,
             require_count=True,
@@ -349,8 +319,6 @@ class R2SnapshotReader:
         *,
         force_refresh: bool = False,
     ) -> ExchangeSnapshot:
-        """Compatibility alias for ``load_latest_snapshot``."""
-
         return self.load_latest_snapshot(force_refresh=force_refresh)
 
     def load_latest_snapshots(
@@ -360,18 +328,7 @@ class R2SnapshotReader:
         require_count: bool = False,
         force_refresh: bool = False,
     ) -> tuple[ExchangeSnapshot, ...]:
-        """Load up to ``limit`` snapshots, ordered newest first.
-
-        The ``dt=YYYY-MM-DD/hour=HH`` key partition written by NiFi is the
-        efficient chronological index. Embedded ``captured_at`` values validate
-        those selected partitions and order multiple snapshots within one hour.
-        Re-uploading an old object therefore cannot make it the newest snapshot.
-
-        Exact unpartitioned keys remain available through ``load_snapshot``, but
-        they are not eligible for latest-N lookup because finding their true
-        order would require downloading the entire historical data lake.
-        """
-
+        # Ordered by dt=/hour= partition, so re-uploading an old file cannot make it "latest".
         if limit < 1:
             raise ValueError("limit must be at least 1")
 
