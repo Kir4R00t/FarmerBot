@@ -7,7 +7,8 @@
 - `bot/events/`: Discord event handlers.
 - `bot/services/r2_snapshot_reader.py`: synchronous Cloudflare R2 snapshot reader.
 - `bot/services/market_movers.py`: Discord-independent gainers/losers ranking. `current_quantity` is not verified trading volume; keep the UI label `Qty` until its upstream meaning is established.
-- `tools/`: supported test runner, emoji audit/downloader, and browser-console emoji exporter. Keep generated material under ignored local workspaces.
+- `bot/services/price_history.py` / `price_chart.py`: sampled R2 price history and matplotlib PNG rendering for `/market-menu` charts.
+- `tools/`: supported test runner, emoji audit/downloader, snapshot backfill, and browser-console emoji exporter. Keep generated material under ignored local workspaces.
 - `README.md` and `DOCS.md`: setup and usage; `DATA_FLOW_ARCHITECTURE.md`: data pipeline design. Check code before assuming documentation describes implemented behavior.
 
 ## Collaboration

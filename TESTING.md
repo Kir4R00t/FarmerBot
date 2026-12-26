@@ -36,6 +36,8 @@ workflow still runs independently on pushes to `main`.
 | Discord views | Owner checks, enabled/disabled controls, button callbacks, category/reference/item navigation, returning to categories |
 | Snapshot command | Registration, lazy reader setup, reference fallback, empty categories, configuration/storage failures, sending a menu |
 | Market movers | Signed ranking/order/ties, zero and invalid prices, matching scope, duplicate exclusion, missing/invalid quantity, fixed reference prices, aligned tables, all navigation controls, insufficient history, embed size limits |
+| Price charts | Snapshot sampling, matching scope, download reuse, partial/total failures, PNG output, dropdown contents, timeframe and back navigation |
+| Snapshot backfill | League choice, unique ID lookup, price conversion, missing hours only, live price check, resume, retries, upload without overwriting |
 | R2 reader | Configuration, paginated listings, TTL/refresh/clear, LRU eviction, body cleanup, JSON and metadata validation, latest-N selection, capture/partition consistency, storage failures |
 | Cat command | Image replies, empty API results, HTTP and network failures |
 | Events and startup | Bot-message exclusion, developer ping, moderation in both pricecheck channels, ready/sync behavior including errors and no guilds, module registration, token forwarding, entrypoint |
