@@ -18,7 +18,7 @@ class MarketMover:
     quantity: int | None
 
 
-def _number(value: Any) -> float | None:
+def parse_number(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
         return None
     try:
@@ -28,7 +28,7 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
+def record_identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
     def text(key: str) -> str:
         return str(record.get(key) or "").strip()
 
@@ -46,7 +46,7 @@ def _identity(record: Mapping[str, Any]) -> tuple[str, ...] | None:
 def _quantity(value: Any) -> int | None:
     if isinstance(value, int) and not isinstance(value, bool):
         return value if value >= 0 else None
-    number = _number(value)
+    number = parse_number(value)
     if number is None or number < 0 or not number.is_integer():
         return None
     return int(number)
@@ -77,7 +77,7 @@ def rank_market_movers(
                 continue
             if item_kind == "currency" and record.get("api_id") == reference_currency:
                 continue
-            key = _identity(record)
+            key = record_identity(record)
             if key is None:
                 continue
             if key in records:
@@ -91,8 +91,8 @@ def rank_market_movers(
         old = old_records.get(key)
         if old is None:
             continue
-        current_price = _number(record.get("current_price"))
-        previous_price = _number(old.get("current_price"))
+        current_price = parse_number(record.get("current_price"))
+        previous_price = parse_number(old.get("current_price"))
         if (current_price is None or current_price < 0
                 or previous_price is None or previous_price <= 0):
             continue

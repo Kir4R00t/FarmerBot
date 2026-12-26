@@ -261,6 +261,15 @@ class R2SnapshotReader:
                 self._snapshot_cache.move_to_end(key)
                 return cached
 
+        snapshot = self.download_snapshot(key)
+        with self._lock:
+            self._snapshot_cache[key] = snapshot
+            self._snapshot_cache.move_to_end(key)
+            while len(self._snapshot_cache) > self.max_cached_snapshots:
+                self._snapshot_cache.popitem(last=False)
+        return snapshot
+
+    def download_snapshot(self, key: str) -> ExchangeSnapshot:
         try:
             response = self._client.get_object(Bucket=self.bucket, Key=key)
             body = response.get("Body")
@@ -281,13 +290,7 @@ class R2SnapshotReader:
                 f"Could not download R2 snapshot {key!r}."
             ) from exc
 
-        snapshot = self._parse_snapshot(key, payload)
-        with self._lock:
-            self._snapshot_cache[key] = snapshot
-            self._snapshot_cache.move_to_end(key)
-            while len(self._snapshot_cache) > self.max_cached_snapshots:
-                self._snapshot_cache.popitem(last=False)
-        return snapshot
+        return self._parse_snapshot(key, payload)
 
     def load_snapshots(
         self,
