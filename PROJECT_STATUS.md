@@ -24,6 +24,7 @@ Updated: 2026-12-27
 
 ## Remaining work
 - First chart loads from R2 in the bot container took 7.5s for 7D and 4.2s for 30D (with 7D cached), peaking at 220 MB in a test process. Recheck on the VPS.
+- The new deploy workflow (tests first, tested commit, build before replace) is untested until the next merge to `main`; check the run and the bot in Discord afterwards.
 - Before releasing `0.3.0`, merge `main` into `dev` (the `main` ruleset requires an up-to-date branch), ensure the heading matches the final PR title, and let Python 3.12 CI pass.
 - Known bug, not yet fixed: `/gibcat` does not defer and can miss Discord's 3-second limit.
 - Before further emoji upload planning, confirm the actual target application's current quota and complete inventory, including unused uploads; local mapping counts are not a live inventory check.

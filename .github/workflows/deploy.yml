@@ -5,7 +5,11 @@ on:
     branches: [ "main" ]
 
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via SSH
@@ -20,8 +24,8 @@ jobs:
             cd ${{ secrets.VPS_PATH }}
 
             git fetch --all
-            git reset --hard origin/main
+            git reset --hard ${{ github.sha }}
 
-            docker compose down
-            docker compose up -d --build --remove-orphans
+            docker compose build
+            docker compose up -d --remove-orphans
             docker image prune -f

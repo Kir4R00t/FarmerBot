@@ -12,19 +12,20 @@ and supply fake environment values.
 
 ## Continuous integration
 
-The `CI` GitHub Actions workflow runs on every push and pull request, and can
-also be started manually from the Actions tab. It installs `requirements-dev.txt`
+The `CI` GitHub Actions workflow runs on pull requests and on pushes to every
+branch except `main`, where the `Deploy` workflow runs it instead. It can also be
+started manually from the Actions tab. It installs `requirements-dev.txt`
 on Python 3.12 and runs the same offline test runner used locally. Coverage
 reports are uploaded as the `coverage-python-3.12` artifact for 14 days, including
 when tests fail and reports are available. CI needs no repository secrets, so
 fork pull requests can run it; GitHub may require maintainer approval for
 first-time contributors' workflow runs.
 
-To prevent merging failing changes, configure a GitHub branch ruleset or branch
-protection rule for `main` that requires pull requests and the
-`Tests (Python 3.12)` status check after the workflow has run once. Adding the
-workflow alone does not enforce merge protection. The existing deployment
-workflow still runs independently on pushes to `main`.
+The `main` branch ruleset requires a pull request, an up-to-date branch, and a
+passing `Tests (Python 3.12)` check. On pushes to `main`, `Deploy` runs the same
+tests first and skips deployment if they fail. It then deploys the tested commit,
+building the new image before replacing the running bot. A successful deployment
+does not confirm that the bot stayed online, so check it in Discord.
 
 ## What is tested
 
