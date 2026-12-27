@@ -1,3 +1,9 @@
+# [0.3.0]/Remove the poe2scout command
+
+- Removed `/poe2scout`; use `/market-menu` for prices instead.
+- Removed low-value tests and replaced hardcoded emoji ID checks with a format check for the whole mapping.
+- Changed deployment to run the tests first and build the new image before replacing the running bot.
+
 # [0.2.0]/Add price charts to the market menu
 
 - Added price charts to `/market-menu`: pick an item from the dropdown under a price or movers table.

@@ -12,26 +12,26 @@ and supply fake environment values.
 
 ## Continuous integration
 
-The `CI` GitHub Actions workflow runs on every push and pull request, and can
-also be started manually from the Actions tab. It installs `requirements-dev.txt`
+The `CI` GitHub Actions workflow runs on pull requests and on pushes to every
+branch except `main`, where the `Deploy` workflow runs it instead. It can also be
+started manually from the Actions tab. It installs `requirements-dev.txt`
 on Python 3.12 and runs the same offline test runner used locally. Coverage
 reports are uploaded as the `coverage-python-3.12` artifact for 14 days, including
 when tests fail and reports are available. CI needs no repository secrets, so
 fork pull requests can run it; GitHub may require maintainer approval for
 first-time contributors' workflow runs.
 
-To prevent merging failing changes, configure a GitHub branch ruleset or branch
-protection rule for `main` that requires pull requests and the
-`Tests (Python 3.12)` status check after the workflow has run once. Adding the
-workflow alone does not enforce merge protection. The existing deployment
-workflow still runs independently on pushes to `main`.
+The `main` branch ruleset requires a pull request, an up-to-date branch, and a
+passing `Tests (Python 3.12)` check. On pushes to `main`, `Deploy` runs the same
+tests first and skips deployment if they fail. It then deploys the tested commit,
+building the new image before replacing the running bot. A successful deployment
+does not confirm that the bot stayed online, so check it in Discord.
 
 ## What is tested
 
 | Area | Behavior checked |
 | --- | --- |
-| Emoji JSON | Loading outside the project directory, mapping validation, shared command data |
-| Legacy market command | Percentage direction and magnitude, zero/invalid history, league rates, item filters, empty/populated embeds, HTTP/network failures, deferred replies |
+| Emoji JSON | Loading outside the project directory, mapping validation, valid emoji values, data shared with the market menu |
 | Snapshot data and embeds | Categories, numeric validation, sorting, price formatting, divine conversion, comparisons using historical exchange rates, missing history, timestamps/staleness, pagination, table alignment across pages, safe/shortened names |
 | Discord views | Owner checks, enabled/disabled controls, button callbacks, category/reference/item navigation, returning to categories |
 | Snapshot command | Registration, lazy reader setup, reference fallback, empty categories, configuration/storage failures, sending a menu |
@@ -40,7 +40,7 @@ workflow still runs independently on pushes to `main`.
 | Snapshot backfill | League choice, unique ID lookup, price conversion, missing hours only, live price check, resume, retries, upload without overwriting |
 | R2 reader | Configuration, paginated listings, TTL/refresh/clear, LRU eviction, body cleanup, JSON and metadata validation, latest-N selection, capture/partition consistency, storage failures |
 | Cat command | Image replies, empty API results, HTTP and network failures |
-| Events and startup | Bot-message exclusion, developer ping, moderation in both pricecheck channels, ready/sync behavior including errors and no guilds, module registration, token forwarding, entrypoint |
+| Events and startup | Bot-message exclusion, developer ping, moderation in both pricecheck channels, ready/sync behavior including errors and no guilds, module registration, token forwarding |
 
 Tests use real Discord command registration, embeds, and views where practical.
 Interaction response methods are `AsyncMock` objects, HTTP responses are fakes,
@@ -65,10 +65,11 @@ and JSON reports also expose separate totals. Neither metric proves correctness
 or exhaustively covers all possible inputs. Assertions check expected results,
 not just whether code executes.
 
-The initial expanded suite leaves one defensive outcome unexecuted in
-`create_category_embed`: skipping a nonnumeric price a second time after
-`_records_for_category` has already removed it. That gap remains visible; no
-test invents an impossible filter result just to reach 100%.
+Some defensive outcomes are deliberately left unexecuted and stay visible in
+the report: buttons without an attached view, a repeated nonnumeric price check
+in `create_category_embed`, R2 client creation errors, bodies without `close()`,
+ordinary developer messages, and the `bot/main.py` entrypoint. No test invents
+unlikely states just to reach 100%.
 
 Live Discord permissions, network behavior, command synchronization against
 Discord, and actual cloud credentials are not verified by these offline tests.

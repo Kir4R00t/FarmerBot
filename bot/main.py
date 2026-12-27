@@ -3,7 +3,7 @@ from discord.ext import commands    # type: ignore
 import discord                      # type: ignore
 import os
 
-from bot.commands import poe2scout, catAPI, pagination
+from bot.commands import catAPI, pagination
 from bot.events import on_message_actions, on_ready
 
 class BotApp():
@@ -14,7 +14,6 @@ class BotApp():
         intents = discord.Intents.all()
         self.bot = commands.Bot(command_prefix='!', intents=intents)
 
-        poe2scout.CurrencyExchange(self.bot)
         catAPI.CatApi(self.bot)
         on_message_actions.OnMessageActions(self.bot)
         on_ready.OnReady(self.bot)

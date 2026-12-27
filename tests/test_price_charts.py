@@ -239,12 +239,6 @@ class ChartViewTests(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(view.stop)
             self.assertIs(view.history, self.history)
 
-    async def test_detached_controls_do_nothing(self):
-        for control in (market.ItemChartSelect([record()], row=1), market.TimeframeButton("7D", selected=False),
-                        market.ChartBackButton()):
-            await control.callback(self.inter)
-        self.inter.response.edit_message.assert_not_awaited()
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,11 +6,11 @@ from typing import Mapping
 
 DEFAULT_ITEM_EMOJI = "📦"
 
-# PoE2Scout exchange categories; "idols" is the legacy spelling of "idol".
+# PoE2Scout exchange categories.
 CURRENCY_EMOJI_CATEGORIES = frozenset({
     "currency", "fragments", "runes", "essences", "ultimatum", "expedition",
     "ritual", "vaultkeys", "breach", "abyss", "uncutgems", "lineagesupportgems",
-    "delirium", "incursion", "idol", "idols", "verisium", "vaal",
+    "delirium", "incursion", "idol", "verisium", "vaal",
 })
 
 
