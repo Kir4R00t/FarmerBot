@@ -1,10 +1,14 @@
+# [0.3.0]/Remove the poe2scout command
+
+- Removed `/poe2scout`; use `/market-menu` for prices instead.
+- Removed low-value tests and replaced hardcoded emoji ID checks with a format check for the whole mapping.
+
 # [0.2.0]/Add price charts to the market menu
 
 - Added price charts to `/market-menu`: pick an item from the dropdown under a price or movers table.
 - Added 24H, 3D, 7D, and 30D timeframe buttons under each chart.
 - Added `tools/backfill_snapshots.py` to rebuild missing hourly snapshots from PoE2Scout history.
 - Added the `matplotlib` dependency; rebuild the Docker image or reinstall requirements.
-- Removed `/poe2scout`; use `/market-menu` for prices instead.
 - Removed long comments and docstrings across the codebase.
 
 # [0.1.1]/Rename pagination module and organize project tools

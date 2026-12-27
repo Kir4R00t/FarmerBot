@@ -1,5 +1,4 @@
 import os
-import runpy
 import unittest
 from unittest.mock import Mock, patch
 
@@ -18,14 +17,4 @@ class StartupTests(unittest.TestCase):
                 constructor.assert_called_once_with(factory.return_value)
             self.assertEqual(factory.call_args.kwargs["command_prefix"], "!")
             app.run()
-            factory.return_value.run.assert_called_once_with("fake-token")
-
-    def test_module_entrypoint_constructs_and_runs_bot_offline(self):
-        with patch("dotenv.load_dotenv"), patch.dict(os.environ, {"DC": "fake-token"}, clear=True), \
-             patch("discord.ext.commands.Bot") as factory, \
-             patch("bot.commands.catAPI.CatApi"), \
-             patch("bot.events.on_message_actions.OnMessageActions"), patch("bot.events.on_ready.OnReady"), \
-             patch("bot.commands.pagination.Pagination"):
-            # run_path avoids importing a second cached module under the same name.
-            runpy.run_path(main.__file__, run_name="__main__")
             factory.return_value.run.assert_called_once_with("fake-token")

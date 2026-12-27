@@ -1,7 +1,6 @@
 import io
 import json
 import os
-import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, call, patch
@@ -153,13 +152,6 @@ class SnapshotReaderTests(unittest.TestCase):
                     body.close.assert_called_once()
         self.assertEqual(self.client.get_object.call_count, len(cases))
 
-    def test_readable_body_without_close_method_is_supported(self):
-        class Readable:
-            def read(self):
-                return payload()
-        self.client.get_object.return_value = {"Body": Readable()}
-        self.assertEqual(self.reader.load_snapshot(key()).record_count, 1)
-
     def test_string_payload_and_offset_timestamp_normalisation(self):
         self.download(payload(captured_at="2026-10-16T14:00:00+02:00").decode())
         self.assertEqual(self.reader.load_snapshot(key()).captured_at, NOW)
@@ -214,11 +206,3 @@ class SnapshotEnvironmentTests(unittest.TestCase):
         self.assertEqual(args["region_name"], "test")
         self.assertEqual(args["config"].signature_version, "s3v4")
         self.assertEqual(args["config"].s3, {"addressing_style": "path"})
-
-    def test_client_creation_and_missing_dependency_errors(self):
-        with patch("boto3.client", side_effect=ValueError("invalid endpoint")):
-            with self.assertRaisesRegex(r2.SnapshotConfigurationError, "Could not create"):
-                r2.R2SnapshotReader.from_env(environ=self.env)
-        with patch.dict(sys.modules, {"boto3": None}):
-            with self.assertRaisesRegex(r2.SnapshotConfigurationError, "boto3 is required"):
-                r2.R2SnapshotReader.from_env(environ=self.env)

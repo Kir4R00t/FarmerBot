@@ -30,7 +30,7 @@ workflow still runs independently on pushes to `main`.
 
 | Area | Behavior checked |
 | --- | --- |
-| Emoji JSON | Loading outside the project directory, mapping validation, data shared with the market menu |
+| Emoji JSON | Loading outside the project directory, mapping validation, valid emoji values, data shared with the market menu |
 | Snapshot data and embeds | Categories, numeric validation, sorting, price formatting, divine conversion, comparisons using historical exchange rates, missing history, timestamps/staleness, pagination, table alignment across pages, safe/shortened names |
 | Discord views | Owner checks, enabled/disabled controls, button callbacks, category/reference/item navigation, returning to categories |
 | Snapshot command | Registration, lazy reader setup, reference fallback, empty categories, configuration/storage failures, sending a menu |
@@ -39,7 +39,7 @@ workflow still runs independently on pushes to `main`.
 | Snapshot backfill | League choice, unique ID lookup, price conversion, missing hours only, live price check, resume, retries, upload without overwriting |
 | R2 reader | Configuration, paginated listings, TTL/refresh/clear, LRU eviction, body cleanup, JSON and metadata validation, latest-N selection, capture/partition consistency, storage failures |
 | Cat command | Image replies, empty API results, HTTP and network failures |
-| Events and startup | Bot-message exclusion, developer ping, moderation in both pricecheck channels, ready/sync behavior including errors and no guilds, module registration, token forwarding, entrypoint |
+| Events and startup | Bot-message exclusion, developer ping, moderation in both pricecheck channels, ready/sync behavior including errors and no guilds, module registration, token forwarding |
 
 Tests use real Discord command registration, embeds, and views where practical.
 Interaction response methods are `AsyncMock` objects, HTTP responses are fakes,
@@ -64,10 +64,11 @@ and JSON reports also expose separate totals. Neither metric proves correctness
 or exhaustively covers all possible inputs. Assertions check expected results,
 not just whether code executes.
 
-The initial expanded suite leaves one defensive outcome unexecuted in
-`create_category_embed`: skipping a nonnumeric price a second time after
-`_records_for_category` has already removed it. That gap remains visible; no
-test invents an impossible filter result just to reach 100%.
+Some defensive outcomes are deliberately left unexecuted and stay visible in
+the report: buttons without an attached view, a repeated nonnumeric price check
+in `create_category_embed`, R2 client creation errors, bodies without `close()`,
+ordinary developer messages, and the `bot/main.py` entrypoint. No test invents
+unlikely states just to reach 100%.
 
 Live Discord permissions, network behavior, command synchronization against
 Discord, and actual cloud credentials are not verified by these offline tests.

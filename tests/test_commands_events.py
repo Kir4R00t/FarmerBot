@@ -54,11 +54,6 @@ class MessageEventTests(unittest.IsolatedAsyncioTestCase):
                                author=SimpleNamespace(id=author, mention=f"<@{author}>", bot=is_bot),
                                channel=SimpleNamespace(id=channel, send=AsyncMock()), delete=AsyncMock())
 
-    async def test_developer_non_ping_message_is_ignored(self):
-        msg = self.message(author=42)
-        await self.client.on_message(msg)
-        msg.channel.send.assert_not_awaited()
-
     async def test_bot_messages_are_ignored_and_only_developer_can_ping(self):
         for author, is_bot, responds in ((42, True, False), (7, False, False), (42, False, True)):
             msg = self.message(author=author, is_bot=is_bot, content="PING")

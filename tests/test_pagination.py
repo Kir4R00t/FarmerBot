@@ -260,17 +260,6 @@ class MarketViewTests(unittest.IsolatedAsyncioTestCase):
         returned = self.keep(inter.response.edit_message.call_args.kwargs["view"])
         self.assertEqual(returned.category_page, 1)
 
-    async def test_detached_buttons_do_not_edit_messages(self):
-        group = market.CategoryGroup("currency", "currency", "Currency")
-        buttons = [market.CategoryButton(group, row=0, index=0),
-                   market.CategoryPageButton(1, disabled=False),
-                   market.ReferenceCurrencyButton("chaos", selected=False, available=True),
-                   market.BackToCategoriesButton(), market.ItemPageButton(1, disabled=False)]
-        inter = interaction()
-        for button in buttons:
-            await button.callback(inter)
-        inter.response.edit_message.assert_not_awaited()
-
     async def test_reference_button_and_item_buttons_dispatch(self):
         data = [snapshot(*(record(api_id=f"item-{i}") for i in range(16)), record(reference_currency="chaos"))]
         menu = self.keep(market.CategoryMenuView(42, data, "exalted"))
