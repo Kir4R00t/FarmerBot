@@ -4,6 +4,7 @@
 - Added 24H, 3D, 7D, and 30D timeframe buttons under each chart.
 - Added `tools/backfill_snapshots.py` to rebuild missing hourly snapshots from PoE2Scout history.
 - Added the `matplotlib` dependency; rebuild the Docker image or reinstall requirements.
+- Removed `/poe2scout`; use `/market-menu` for prices instead.
 - Removed long comments and docstrings across the codebase.
 
 # [0.1.1]/Rename pagination module and organize project tools

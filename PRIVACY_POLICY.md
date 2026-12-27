@@ -1,6 +1,6 @@
 # FarmerBot Privacy Policy
 
-Last updated: October 16, 2026
+Last updated: December 27, 2026
 
 This policy describes the FarmerBot instance operated by the maintainers of the
 [FarmerBot repository](https://github.com/Kir4R00t/FarmerBot). Independently hosted
@@ -53,8 +53,8 @@ Discord processes commands, messages, responses, and interactions as the platfor
 provider. Bot replies and moderation reminders are visible to people who can
 access the destination channel, except where Discord marks a response private.
 
-The bot requests market information from poe2scout, random images from The Cat
-API, and market snapshots from Cloudflare R2. Those requests do not intentionally
+The bot requests random images from The Cat API and market snapshots, built from
+poe2scout data, from Cloudflare R2. Those requests do not intentionally
 include Discord message contents or Discord user identifiers. Providers receive
 normal connection information, such as the bot server's IP address and request
 parameters. Images and external links may be loaded through Discord or your

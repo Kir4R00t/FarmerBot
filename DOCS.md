@@ -1,8 +1,9 @@
 # Docs
 ## Bot commands
-### # poe2scout 
-To retrieve data about current currency market prices I use 
-[poe2scout.com's website free API](https://api.poe2scout.com/swagger/index.html) <br>
+### # market-menu
+Prices come from R2 snapshots collected from
+[poe2scout.com's free API](https://api.poe2scout.com/swagger/index.html). See
+[Market menu price layout](#market-menu-price-layout) for how it works.
 
 Custom emoji references can point to application-owned or server-owned emojis.
 The older setup used extra servers for emoji storage; the mapping strings alone
@@ -222,7 +223,7 @@ to Discord emoji strings. Edit this JSON object to add or replace an emoji:
 }
 ```
 
-Both market commands load this file through `bot/util/emoji_loader.py`.
+`/market-menu` loads this file through `bot/util/emoji_loader.py`.
 Restart the bot after editing it. The JSON file is versioned and included in
 the Docker image by the existing `COPY bot ./bot` instruction.
 
@@ -230,8 +231,7 @@ An unmapped exchange item uses `default-item`, with 📦 as the built-in fallbac
 an emoji position before the monospace cells instead of a narrow text bullet.
 You can replace `default-item` with a custom Discord emoji reference. Actual
 spacing still depends on the Discord client, and long rows may wrap on small
-screens. The legacy command also keeps missing items, cutting large results at
-whole rows with a note directing users to `/market-menu`.
+screens.
 
 Unique and non-exchange item rows show their names/prices without an item emoji
 or placeholder. Their price-reference currency markers and change indicators
@@ -242,7 +242,7 @@ inside `<:name:id>` can be shorter; copying that short name into the JSON key
 can prevent lookup even when the emoji is already uploaded.
 
 ## Market menu price layout
-`/market-menu` category pages use the original `/poe2scout` table style:
+`/market-menu` category pages use this table style:
 item emoji, a single monospace span with the name on the left and price on the
 right, currency emoji, and a change indicator. Column widths are measured across
 the category so they stay consistent between pages. Names longer than 40

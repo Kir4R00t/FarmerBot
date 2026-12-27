@@ -5,85 +5,9 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import requests
 
-from bot.commands import catAPI, poe2scout
+from bot.commands import catAPI
 from bot.events import on_message_actions, on_ready
 from tests.support import bot, interaction, run_in_test_thread
-
-
-class LegacyMarketTests(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        offload = patch.object(poe2scout.asyncio, "to_thread", side_effect=run_in_test_thread)
-        self.offload = offload.start()
-        self.addCleanup(offload.stop)
-        self.client = bot()
-        self.addAsyncCleanup(self.client.close)
-        self.market = poe2scout.CurrencyExchange(self.client)
-        self.category = SimpleNamespace(value="currency", name="Currency")
-        self.reference = SimpleNamespace(value="exalted")
-        self.callback = self.client.tree.get_command("poe2scout").callback
-
-    def test_price_change_indicators(self):
-        for new, old, emoji, text in ((20, 10, "green-up", "100.0%"),
-                                       (10, 20, "red-down", "50.0%"), (10, 10, None, "0%")):
-            with self.subTest(new=new, old=old):
-                result = self.market.calculate_price_change(new, old)
-                self.assertIn(text, result)
-                self.assertIn(self.market.emojis[emoji] if emoji else ":zero:", result)
-
-    def test_zero_and_invalid_price_history(self):
-        self.assertIn("100.0%", self.market.calculate_price_change(0, 10))
-        for new, old in ((10, 0), (-1, 10), (10, -1), (None, 10), ("bad", 10), (float("nan"), 10), (10, float("inf"))):
-            with self.subTest(new=new, old=old):
-                self.assertEqual(self.market.calculate_price_change(new, old), "---")
-
-    def test_multiplier_chooses_league_and_reference(self):
-        data = [{"Value": "other"}, {"Value": "Runes of Aldur", "DivinePrice": 100, "ChaosDivinePrice": 10}]
-        with patch.object(poe2scout.requests, "get", return_value=Mock(status_code=200, json=Mock(return_value=data))):
-            self.assertEqual(self.market.calculate_div_multiplier(self.reference), 100)
-            self.assertEqual(self.market.calculate_div_multiplier(SimpleNamespace(value="chaos")), 10)
-            with self.assertRaisesRegex(Exception, "No div price"):
-                self.market.calculate_div_multiplier(SimpleNamespace(value="unsupported"))
-        for status, records in ((503, []), (200, []), (200, [{"Value": "Runes of Aldur", "DivinePrice": 0, "ChaosDivinePrice": 10}])):
-            with self.subTest(status=status), patch.object(poe2scout.requests, "get", return_value=Mock(status_code=status, json=Mock(return_value=records))):
-                self.assertIsNone(self.market.calculate_div_multiplier(self.reference))
-
-    def test_embed_price_direction_conversion_and_missing_history(self):
-        for new, old, expected in ((10, 20, "red-down"), (20, 10, "green-up"), (10, 10, None)):
-            data = {"Items": [{"ApiId": "chaos", "CurrentPrice": 200, "PriceLogs": [{"Price": new}, {"Price": old}]}]}
-            with self.subTest(new=new, old=old), patch.object(self.market, "calculate_div_multiplier", return_value=100):
-                embed = self.market.create_embed(data, self.category, self.reference)
-                self.assertIn(self.market.emojis["divine"], embed.description)
-                self.assertIn("2.0", embed.description)
-                self.assertIn(self.market.emojis[expected] if expected else "0%", embed.description)
-
-    async def test_command_success_and_upstream_http_failure(self):
-        for status in (200, 503):
-            with self.subTest(status=status), patch.object(poe2scout.requests, "get", return_value=Mock(status_code=status, json=Mock(return_value={"Items": []}))), patch.object(self.market, "calculate_div_multiplier", return_value=100):
-                inter = interaction()
-                await self.callback(inter, self.category, self.reference)
-                inter.response.defer.assert_awaited_once()
-                self.offload.assert_awaited()
-                inter.followup.send.assert_awaited_once()
-                if status == 200:
-                    self.assertIn("No prices available", inter.followup.send.call_args.kwargs["embed"].description)
-                else:
-                    self.assertIn("API is down", inter.followup.send.call_args.args[0])
-
-    async def test_invalid_arguments_use_followup_after_defer(self):
-        inter = interaction()
-        await self.callback(inter, SimpleNamespace(value=None), self.reference)
-        inter.followup.send.assert_awaited_once_with("Unknown category or reference currency.", ephemeral=True)
-        inter.response.send_message.assert_not_awaited()
-
-    async def test_network_failure_and_missing_multiplier_return_error(self):
-        for failure in ("network", "multiplier"):
-            with self.subTest(failure=failure):
-                inter = interaction()
-                response = Mock(status_code=200, json=Mock(return_value={"Items": [{"ApiId": "chaos", "CurrentPrice": 5, "PriceLogs": []}]}))
-                with patch.object(poe2scout.requests, "get", side_effect=requests.RequestException("offline") if failure == "network" else None, return_value=response), patch.object(self.market, "calculate_div_multiplier", return_value=None):
-                    await self.callback(inter, self.category, self.reference)
-                self.assertTrue(inter.followup.send.call_args.kwargs["ephemeral"])
-                self.assertIn("API", inter.followup.send.call_args.args[0])
 
 
 class CatCommandTests(unittest.IsolatedAsyncioTestCase):

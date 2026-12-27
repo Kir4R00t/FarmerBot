@@ -30,8 +30,7 @@ workflow still runs independently on pushes to `main`.
 
 | Area | Behavior checked |
 | --- | --- |
-| Emoji JSON | Loading outside the project directory, mapping validation, shared command data |
-| Legacy market command | Percentage direction and magnitude, zero/invalid history, league rates, item filters, empty/populated embeds, HTTP/network failures, deferred replies |
+| Emoji JSON | Loading outside the project directory, mapping validation, data shared with the market menu |
 | Snapshot data and embeds | Categories, numeric validation, sorting, price formatting, divine conversion, comparisons using historical exchange rates, missing history, timestamps/staleness, pagination, table alignment across pages, safe/shortened names |
 | Discord views | Owner checks, enabled/disabled controls, button callbacks, category/reference/item navigation, returning to categories |
 | Snapshot command | Registration, lazy reader setup, reference fallback, empty categories, configuration/storage failures, sending a menu |

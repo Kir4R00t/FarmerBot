@@ -6,7 +6,6 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Commands and features
 
-- `/poe2scout <currency_type> <reference_currency>` queries poe2scout directly for currency prices. The league is currently hardcoded in `bot/commands/poe2scout.py`.
 - `/market-menu` browses Cloudflare R2 snapshot prices, top gainers, and top losers in paginated tables. Switch between currency items/uniques and exalted/chaos/divine references. Movers compare the latest two eligible snapshots and show signed percentage changes and recorded quantity (`Qty`); this is not verified traded volume. Data freshness depends on the upstream snapshots. Pick an item from the dropdown under a table to open its price chart (24H, 3D, 7D, or 30D).
 - `/gibcat` returns a random cat image from The Cat API.
 - Price-check moderation deletes messages with attachments that lack the expected Path of Exile trade URL in the two configured price-check channels. Channel IDs are hardcoded in `bot/events/on_message_actions.py`; review them when using another server.
@@ -65,11 +64,9 @@ Emoji mappings are versioned in `bot/util/item_emojis.json`; restart the bot aft
 
 ## Item emoji behavior
 
-Both market commands keep unmapped exchange items visible using the configurable
+`/market-menu` keeps unmapped exchange items visible using the configurable
 `default-item` emoji (📦). Unique and non-exchange item rows have no item emoji
-or placeholder; price-reference markers and change indicators remain. Large
-legacy `/poe2scout` results stop at whole rows within Discord's description limit
-and point to `/market-menu` for full pagination.
+or placeholder; price-reference markers and change indicators remain.
 
 ## Checking emoji coverage
 
