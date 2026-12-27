@@ -4,6 +4,10 @@ Python Discord bot for [xfarmerx's Discord server](https://discord.com/invite/bs
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
+DISCLAIMER:
+Yes I am using AI for it and No it not vibe coded, majority of the code is written by hand or is very thoroughly checked.
+I am **not** a meat condom between claude & my codebase.
+
 ## Commands and features
 
 - `/market-menu` browses Cloudflare R2 snapshot prices, top gainers, and top losers in paginated tables. Switch between currency items/uniques and exalted/chaos/divine references. Movers compare the latest two eligible snapshots and show signed percentage changes and recorded quantity (`Qty`); this is not verified traded volume. Data freshness depends on the upstream snapshots. Pick an item from the dropdown under a table to open its price chart (24H, 3D, 7D, or 30D).
