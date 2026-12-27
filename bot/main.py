@@ -11,7 +11,8 @@ class BotApp():
         load_dotenv('.env')
         self.BOT_TOKEN = os.getenv('DC')
         
-        intents = discord.Intents.all()
+        intents = discord.Intents.default()
+        intents.message_content = True
         self.bot = commands.Bot(command_prefix='!', intents=intents)
 
         catAPI.CatApi(self.bot)
