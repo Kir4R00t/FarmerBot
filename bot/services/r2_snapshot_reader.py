@@ -17,24 +17,11 @@ PARTITION_PATTERN = re.compile(
 )
 
 
-class SnapshotReaderError(RuntimeError):
-    pass
-
-
-class SnapshotConfigurationError(SnapshotReaderError):
-    pass
-
-
-class SnapshotNotFoundError(SnapshotReaderError):
-    pass
-
-
-class InvalidSnapshotError(SnapshotReaderError):
-    pass
-
-
-class SnapshotStorageError(SnapshotReaderError):
-    pass
+class SnapshotReaderError(RuntimeError):                pass
+class SnapshotConfigurationError(SnapshotReaderError):  pass
+class SnapshotNotFoundError(SnapshotReaderError):       pass
+class InvalidSnapshotError(SnapshotReaderError):        pass
+class SnapshotStorageError(SnapshotReaderError):        pass
 
 
 class S3Client(Protocol):
